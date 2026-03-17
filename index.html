@@ -1,0 +1,2793 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Milestones Prototype</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: #0d0d0d;
+      font-family: 'Inter', sans-serif;
+      min-height: 100vh;
+      overflow: hidden;
+    }
+
+    /* ============================================================
+       Layout: Milestones view vs Co-Creator view
+       ============================================================ */
+    .app {
+      width: 100%;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Milestones page */
+    .milestones-page {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 20px;
+      transition: opacity 0.4s ease, transform 0.4s ease;
+    }
+
+    .milestones-page.hidden {
+      opacity: 0;
+      transform: translateY(20px);
+      pointer-events: none;
+      position: absolute;
+    }
+
+    /* Co-Creator page — full-screen chat */
+    .cocreator-page {
+      display: none;
+      height: 100vh;
+      width: 100%;
+      background: #0d0d0d;
+      align-items: center;
+      justify-content: center;
+      position: absolute;
+      top: 0;
+      left: 0;
+      z-index: 10;
+    }
+
+    .cocreator-page.visible {
+      display: flex;
+    }
+
+    .cocreator-fullscreen {
+      width: 100%;
+      max-width: 560px;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      padding: 24px 0;
+    }
+
+    .cocreator-fullscreen .cocreator-panel {
+      background: #151515;
+      border: 1px solid #222;
+      border-radius: 16px;
+      overflow: hidden;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .cocreator-fullscreen .cocreator-header {
+      justify-content: center;
+      border-bottom: 1px solid #222;
+    }
+
+    .cocreator-fullscreen .cocreator-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .cocreator-fullscreen .cocreator-messages {
+      padding: 16px 24px;
+    }
+
+    .cocreator-fullscreen .cocreator-input {
+      padding: 12px 24px 20px;
+    }
+
+    /* ============================================================
+       Milestones Checklist
+       ============================================================ */
+    .steps {
+      width: 1014px;
+      border: 1px solid #2b2b2b;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .checklist-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      height: 56px;
+      padding: 16px;
+      background: #1d1d1d;
+      border-bottom: 1px solid #2b2b2b;
+    }
+
+    .checklist-item:last-child {
+      border-bottom: none;
+    }
+
+    .circle {
+      width: 20px;
+      height: 20px;
+      border-radius: 60px;
+      border: 1.5px solid #888;
+      flex-shrink: 0;
+    }
+
+    .circle.completed {
+      border: 2px solid #7848ff;
+      background: #7848ff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .circle.completed svg {
+      width: 10px;
+      height: 10px;
+    }
+
+    .container {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .label {
+      font-weight: 500;
+      font-size: 14px;
+      line-height: 20px;
+      letter-spacing: 0.2px;
+      color: #fafafa;
+      white-space: nowrap;
+    }
+
+    .label.completed-text {
+      color: #888;
+    }
+
+    .spacer {
+      flex: 1;
+    }
+
+    .btn {
+      background: #7848ff;
+      border: none;
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-family: 'Inter', sans-serif;
+      font-weight: 600;
+      font-size: 12px;
+      line-height: 20px;
+      letter-spacing: 0.2px;
+      color: #fafafa;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background 0.15s ease;
+    }
+
+    .btn:hover {
+      background: #6a3de8;
+    }
+
+    .checklist-item.new-step {
+      background: #1d1d1d;
+      position: relative;
+    }
+
+    .new-badge {
+      background: #7848ff;
+      border-radius: 4px;
+      padding: 2px 6px;
+      font-weight: 600;
+      font-size: 10px;
+      line-height: 16px;
+      color: #fafafa;
+      letter-spacing: 0.3px;
+      text-transform: uppercase;
+      flex-shrink: 0;
+    }
+
+    /* Episode asset item on milestones page */
+    .episode-asset-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      width: 1014px;
+      padding: 16px 20px;
+      background: #1d1d1d;
+      border: 1px solid #2b2b2b;
+      border-radius: 12px;
+      margin-top: 16px;
+      cursor: pointer;
+      transition: all 0.2s;
+      opacity: 0;
+      transform: translateY(12px);
+      box-sizing: border-box;
+    }
+
+    .episode-asset-item.visible {
+      opacity: 1;
+      transform: translateY(0);
+      transition: opacity 0.5s ease, transform 0.5s ease;
+    }
+
+    .episode-asset-item:hover {
+      background: #222;
+      border-color: #7848ff;
+    }
+
+    .episode-asset-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: #0d0d0d;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .episode-asset-info {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .episode-asset-name {
+      font-size: 14px;
+      font-weight: 600;
+      color: #fafafa;
+      letter-spacing: 0.2px;
+    }
+
+    .episode-asset-meta {
+      font-size: 11px;
+      color: #888;
+      letter-spacing: 0.2px;
+    }
+
+    .episode-asset-arrow {
+      color: #888;
+      flex-shrink: 0;
+      transition: transform 0.15s;
+    }
+
+    .episode-asset-item:hover .episode-asset-arrow {
+      color: #fafafa;
+      transform: translateX(2px);
+    }
+
+    /* ============================================================
+       Co-Creator Editor Layout
+       ============================================================ */
+
+    /* Top bar */
+    .editor-topbar {
+      height: 52px;
+      background: #0d0d0d;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+      border-bottom: 1px solid #1d1d1d;
+      flex-shrink: 0;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .topbar-icon-btn {
+      width: 32px;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      border: none;
+      background: transparent;
+      color: #fafafa;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .topbar-icon-btn:hover {
+      background: #222;
+    }
+
+    .topbar-divider {
+      width: 1px;
+      height: 16px;
+      background: #444;
+    }
+
+    .topbar-center {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+    }
+
+    .topbar-ratio {
+      background: #1d1d1d;
+      border-radius: 8px;
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .topbar-ratio-icon {
+      width: 17px;
+      height: 13px;
+      border: 1.5px solid #fafafa;
+      border-radius: 1.5px;
+      transform: rotate(90deg);
+    }
+
+    .topbar-ratio-text {
+      font-size: 11px;
+      font-weight: 600;
+      color: #fafafa;
+      line-height: 16px;
+    }
+
+    .topbar-title-area {
+      display: flex;
+      align-items: center;
+    }
+
+    .topbar-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: #fafafa;
+      padding: 8px 8px 8px 12px;
+      letter-spacing: 0.2px;
+      max-width: 230px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .topbar-chevron {
+      padding: 8px 4px;
+      color: #fafafa;
+      display: flex;
+      align-items: center;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .topbar-btn-ghost {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: none;
+      background: transparent;
+      color: #fafafa;
+      font-family: 'Inter', sans-serif;
+      font-weight: 600;
+      font-size: 14px;
+      letter-spacing: 0.2px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .topbar-btn-ghost:hover {
+      background: #222;
+    }
+
+    .topbar-btn-secondary {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 80px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: none;
+      background: #222;
+      color: #fafafa;
+      font-family: 'Inter', sans-serif;
+      font-weight: 600;
+      font-size: 14px;
+      letter-spacing: 0.2px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .topbar-btn-secondary:hover {
+      background: #333;
+    }
+
+    .topbar-btn-primary {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 80px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: none;
+      background: #7848ff;
+      color: #fafafa;
+      font-family: 'Inter', sans-serif;
+      font-weight: 600;
+      font-size: 14px;
+      letter-spacing: 0.2px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .topbar-btn-primary:hover {
+      background: #6a3de8;
+    }
+
+    /* Main content area */
+    .editor-main {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+    }
+
+    /* Canvas area (left) */
+    .editor-canvas {
+      flex: 1;
+      background: #141414;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .canvas-placeholder {
+      width: 340px;
+      height: 500px;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .canvas-placeholder::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at center, rgba(120, 72, 255, 0.1) 0%, transparent 70%);
+    }
+
+    .canvas-play-btn {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1;
+    }
+
+    /* Side panel (right) — houses Co-Creator */
+    .editor-sidepanel {
+      width: 360px;
+      background: #141414;
+      border-left: 1px solid #2b2b2b;
+      display: flex;
+      flex-direction: column;
+      animation: slidePanelIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes slidePanelIn {
+      from { transform: translateX(100%); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+
+    /* Side nav (far right) */
+    .editor-sidenav {
+      width: 84px;
+      background: #0d0d0d;
+      border-left: 1px solid #1d1d1d;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 8px 0;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .sidenav-item {
+      width: 68px;
+      height: 68px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      border-radius: 8px;
+      border: none;
+      background: transparent;
+      color: #888;
+      font-family: 'Inter', sans-serif;
+      font-size: 10px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .sidenav-item:hover {
+      color: #fafafa;
+      background: #1d1d1d;
+    }
+
+    .sidenav-item.active {
+      color: #fafafa;
+      background: #1d1d1d;
+    }
+
+    .sidenav-item svg {
+      width: 20px;
+      height: 20px;
+    }
+
+    /* ============================================================
+       Co-Creator Chat Panel
+       ============================================================ */
+    .cocreator-panel {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+    }
+
+    .cocreator-header {
+      padding: 8px 16px;
+      height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .cocreator-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: #fafafa;
+    }
+
+    .cc-header-btn {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: none;
+      background: transparent;
+      color: #fafafa;
+      font-family: 'Inter', sans-serif;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.2px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .cc-header-btn:hover {
+      background: #1d1d1d;
+    }
+
+    .cc-header-icon-btn {
+      width: 32px;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      border: none;
+      background: transparent;
+      color: #888;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .cc-header-icon-btn:hover {
+      background: #1d1d1d;
+      color: #fafafa;
+    }
+
+    .cc-footer-text {
+      text-align: center;
+      font-size: 11px;
+      font-weight: 500;
+      color: #888;
+      letter-spacing: 0.2px;
+      padding: 4px 16px 12px;
+      line-height: 18px;
+    }
+
+    .cc-footer-text a {
+      color: #b196ff;
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    .cocreator-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      scrollbar-width: thin;
+      scrollbar-color: #333 transparent;
+    }
+
+    .cocreator-messages::-webkit-scrollbar {
+      width: 4px;
+    }
+
+    .cocreator-messages::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .cocreator-messages::-webkit-scrollbar-thumb {
+      background: #333;
+      border-radius: 2px;
+    }
+
+    /* User bubble (right-aligned, dark bg with subtle border) */
+    .cc-msg-user {
+      align-self: flex-end;
+      max-width: 85%;
+    }
+
+    .cc-msg-user .cc-bubble {
+      background: #222;
+      border: 1px solid #333;
+      border-radius: 16px 16px 4px 16px;
+      padding: 10px 14px;
+      color: #fafafa;
+      font-size: 14px;
+      line-height: 22px;
+      letter-spacing: 0.2px;
+    }
+
+    /* Agent bubble (left-aligned, no bg) */
+    .cc-msg-agent {
+      align-self: flex-start;
+      max-width: 90%;
+    }
+
+    .cc-msg-agent .cc-bubble {
+      color: #fafafa;
+      font-size: 14px;
+      line-height: 24px;
+      font-weight: 400;
+      letter-spacing: 0.2px;
+    }
+
+    .cc-msg-agent .cc-bubble strong {
+      font-weight: 600;
+    }
+
+    /* Typing indicator */
+    .cc-typing {
+      align-self: flex-start;
+      display: flex;
+      gap: 4px;
+      padding: 8px 0;
+    }
+
+    .cc-typing-dot {
+      width: 6px;
+      height: 6px;
+      background: #555;
+      border-radius: 50%;
+      animation: typingBounce 1.4s ease-in-out infinite;
+    }
+
+    .cc-typing-dot:nth-child(2) { animation-delay: 0.2s; }
+    .cc-typing-dot:nth-child(3) { animation-delay: 0.4s; }
+
+    @keyframes typingBounce {
+      0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+      30% { transform: translateY(-4px); opacity: 1; }
+    }
+
+    /* Quick reply chips */
+    .cc-quick-replies {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 4px 0;
+      align-self: flex-start;
+    }
+
+    .cc-chip {
+      padding: 8px 16px;
+      border-radius: 20px;
+      border: 1px solid #444;
+      background: transparent;
+      color: #fafafa;
+      font-family: 'Inter', sans-serif;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+
+    .cc-chip:hover {
+      background: #222;
+      border-color: #7848ff;
+    }
+
+    /* Input area */
+    .cocreator-input {
+      padding: 12px 16px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .cc-input-box {
+      background: #1d1d1d;
+      border: 1px solid #222;
+      border-radius: 16px;
+      padding: 16px 16px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      transition: border-color 0.15s;
+      box-shadow: 0px 7px 20px rgba(0,0,0,0.5);
+    }
+
+    .cc-input-box:focus-within {
+      border-color: #444;
+    }
+
+    .cc-input-field {
+      background: transparent;
+      border: none;
+      outline: none;
+      color: #fafafa;
+      font-family: 'Inter', sans-serif;
+      font-size: 14px;
+      line-height: 20px;
+      resize: none;
+      min-height: 20px;
+      max-height: 80px;
+    }
+
+    .cc-input-field::placeholder {
+      color: #888;
+    }
+
+    .cc-input-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .cc-add-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      border: none;
+      background: #333;
+      color: #fafafa;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .cc-add-btn:hover {
+      background: #444;
+    }
+
+    .cc-send-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: none;
+      background: #7848ff;
+      color: #fafafa;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .cc-send-btn:hover {
+      background: #6a3de8;
+    }
+
+    .cc-send-btn:disabled {
+      background: #333;
+      cursor: default;
+    }
+
+    /* Bottom bar (timeline area) */
+    .editor-bottombar {
+      height: 63px;
+      background: #0d0d0d;
+      border-top: 1px solid #1d1d1d;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      flex-shrink: 0;
+    }
+
+    .bottombar-control {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: none;
+      background: transparent;
+      color: #888;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .bottombar-play {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: none;
+      background: #fafafa;
+      color: #0d0d0d;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    /* Fade-in animation for messages */
+    .cc-msg-agent, .cc-msg-user, .cc-quick-replies {
+      animation: msgFadeIn 0.3s ease forwards;
+    }
+
+    @keyframes msgFadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ============================================================
+       Workspace View — sidebar + doc content
+       ============================================================ */
+    .workspace-page {
+      display: none;
+      flex-direction: column;
+      height: 100vh;
+      background: #0d0d0d;
+    }
+
+    .workspace-page.visible {
+      display: flex;
+    }
+
+    .workspace-main {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+    }
+
+    /* Left sidebar */
+    .workspace-sidebar {
+      width: 240px;
+      background: #0d0d0d;
+      border-right: 1px solid #2b2b2b;
+      display: flex;
+      flex-direction: column;
+      padding: 8px 0;
+      flex-shrink: 0;
+      animation: sidebarSlideIn 0.4s ease forwards;
+    }
+
+    @keyframes sidebarSlideIn {
+      from { transform: translateX(-20px); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+
+    .sidebar-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 8px 8px 12px;
+    }
+
+    .sidebar-home-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fafafa;
+      cursor: pointer;
+    }
+
+    .sidebar-project-name {
+      flex: 1;
+      font-size: 12px;
+      font-weight: 600;
+      color: #fafafa;
+      letter-spacing: 0.2px;
+    }
+
+    .sidebar-section-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: #888;
+      letter-spacing: 0.2px;
+      padding: 8px 16px 4px;
+    }
+
+    .sidebar-divider {
+      height: 1px;
+      background: #2b2b2b;
+      margin: 8px 16px;
+    }
+
+    .sidebar-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px 6px 14px;
+      cursor: pointer;
+      transition: background 0.15s;
+      border-radius: 8px;
+      margin: 0 8px;
+    }
+
+    .sidebar-item:hover {
+      background: #1d1d1d;
+    }
+
+    .sidebar-item.active {
+      background: #1d1d1d;
+    }
+
+    .sidebar-item-icon {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      color: #888;
+    }
+
+    .sidebar-item-icon.thumbnail {
+      background: #0a0a0a;
+      overflow: hidden;
+      border-radius: 2px;
+    }
+
+    .sidebar-item-name {
+      flex: 1;
+      font-size: 12px;
+      font-weight: 500;
+      color: #fafafa;
+      letter-spacing: 0.2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .sidebar-new-badge {
+      background: #7848ff;
+      border-radius: 100px;
+      padding: 2px 7px;
+      font-size: 11px;
+      font-weight: 600;
+      color: #fafafa;
+      flex-shrink: 0;
+    }
+
+    .sidebar-new-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #b196ff;
+      flex-shrink: 0;
+    }
+
+    /* Doc content area */
+    .workspace-content {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .doc-topbar {
+      height: 48px;
+      display: flex;
+      align-items: center;
+      padding: 0 16px;
+      gap: 12px;
+      border-bottom: 1px solid #1d1d1d;
+      flex-shrink: 0;
+    }
+
+    .doc-topbar-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: #fafafa;
+      letter-spacing: 0.2px;
+    }
+
+    .doc-topbar-meta {
+      font-size: 11px;
+      color: #888;
+      margin-left: auto;
+    }
+
+    .doc-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 32px 48px;
+      scrollbar-width: thin;
+      scrollbar-color: #333 transparent;
+    }
+
+    .doc-body h1 {
+      font-size: 24px;
+      font-weight: 700;
+      color: #fafafa;
+      margin-bottom: 8px;
+      line-height: 32px;
+    }
+
+    .doc-body .doc-subtitle {
+      font-size: 14px;
+      color: #888;
+      margin-bottom: 32px;
+      line-height: 22px;
+    }
+
+    .doc-body h2 {
+      font-size: 16px;
+      font-weight: 600;
+      color: #a78bfa;
+      margin-bottom: 8px;
+      margin-top: 28px;
+      line-height: 24px;
+    }
+
+    .doc-body h2:first-of-type {
+      margin-top: 0;
+    }
+
+    .doc-body p {
+      font-size: 14px;
+      color: #ccc;
+      line-height: 24px;
+      margin-bottom: 12px;
+    }
+
+    .doc-body .doc-section {
+      margin-bottom: 24px;
+    }
+
+    .doc-body .doc-step {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .doc-body .doc-step-number {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #2b2b2b;
+      color: #fafafa;
+      font-size: 12px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .doc-body .doc-step-number.first {
+      background: #7848ff;
+    }
+
+    .doc-body .doc-step-content h3 {
+      font-size: 13px;
+      font-weight: 600;
+      color: #fafafa;
+      margin-bottom: 4px;
+    }
+
+    .doc-body .doc-step-content p {
+      font-size: 12px;
+      color: #999;
+      line-height: 18px;
+      margin-bottom: 0;
+    }
+
+    .doc-body .doc-quote {
+      border-left: 2px solid #7848ff;
+      padding-left: 16px;
+      margin: 16px 0;
+      font-style: italic;
+      color: #bbb;
+    }
+
+    .doc-body .doc-tag {
+      display: inline-block;
+      background: #1d1d1d;
+      border: 1px solid #2b2b2b;
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 12px;
+      color: #888;
+      margin-right: 8px;
+      margin-bottom: 8px;
+    }
+
+    /* Side nav in workspace */
+    .workspace-sidenav {
+      width: 84px;
+      background: #0d0d0d;
+      border-left: 1px solid #1d1d1d;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 8px 0;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    @keyframes docFadeIn {
+      from { opacity: 0; transform: translateY(16px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .doc-body {
+      animation: docFadeIn 0.5s ease 0.3s forwards;
+      opacity: 0;
+    }
+
+    /* Workspace Co-Creator panel */
+    .workspace-cocreator {
+      width: 360px;
+      background: #151515;
+      border-left: 1px solid #222;
+      border-radius: 0 12px 12px 0;
+      display: none;
+      flex-direction: column;
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+
+    .workspace-cocreator.open {
+      display: flex;
+      animation: slidePanelIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Selectable doc paragraphs */
+    .doc-body .doc-step.selectable {
+      cursor: pointer;
+      border-radius: 8px;
+      padding: 8px;
+      margin-left: -8px;
+      margin-right: -8px;
+      transition: background 0.15s;
+    }
+
+    .doc-body .doc-step.selectable:hover {
+      background: rgba(120, 72, 255, 0.05);
+    }
+
+    .doc-body .doc-section.selectable {
+      cursor: pointer;
+      border-radius: 8px;
+      padding: 12px;
+      margin-left: -12px;
+      margin-right: -12px;
+      transition: background 0.15s;
+    }
+
+    .doc-body .doc-section.selectable:hover {
+      background: rgba(120, 72, 255, 0.05);
+    }
+
+    .doc-body .selected-section {
+      background: rgba(120, 72, 255, 0.08) !important;
+      border: 1px solid rgba(120, 72, 255, 0.25);
+    }
+
+    /* Floating Ask AI button */
+    .ask-ai-btn {
+      position: absolute;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      background: #7848ff;
+      color: #fafafa;
+      border: none;
+      border-radius: 8px;
+      font-family: 'Inter', sans-serif;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.2px;
+      cursor: pointer;
+      z-index: 20;
+      box-shadow: 0 4px 20px rgba(120, 72, 255, 0.4);
+      transition: transform 0.15s, background 0.15s;
+      animation: askAiFadeIn 0.2s ease;
+    }
+
+    .ask-ai-btn:hover {
+      background: #6a3de8;
+      transform: scale(1.03);
+    }
+
+    .ask-ai-btn.visible {
+      display: flex;
+    }
+
+    @keyframes askAiFadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Highlighted doc section when co-creator references it */
+    .doc-highlight {
+      background: rgba(120, 72, 255, 0.08);
+      border-left: 2px solid #7848ff;
+      padding-left: 14px;
+      margin-left: -16px;
+      border-radius: 0 8px 8px 0;
+      transition: all 0.3s ease;
+    }
+
+    .doc-highlight-fade {
+      animation: highlightPulse 2s ease;
+    }
+
+    @keyframes highlightPulse {
+      0% { background: rgba(120, 72, 255, 0.15); }
+      100% { background: rgba(120, 72, 255, 0.05); }
+    }
+
+    /* Updated text in doc */
+    .doc-updated {
+      animation: textUpdate 0.5s ease;
+    }
+
+    @keyframes textUpdate {
+      0% { color: #a78bfa; }
+      100% { color: #ccc; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- ====================== MILESTONES PAGE ====================== -->
+    <div class="milestones-page" id="milestonesPage">
+      <div class="steps">
+        <!-- 1. Create an account (completed) -->
+        <div class="checklist-item">
+          <div class="circle completed">
+            <svg viewBox="0 0 10 10" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M1.5 5.5L4 8L8.5 2" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <div class="container">
+            <span class="label completed-text">Create an account</span>
+          </div>
+        </div>
+
+        <!-- 2. Quick recording warm-up -->
+        <div class="checklist-item">
+          <div class="circle"></div>
+          <div class="container">
+            <span class="label">Quick recording warm-up</span>
+            <div class="spacer"></div>
+            <button class="btn">Start test</button>
+          </div>
+        </div>
+
+        <!-- 3. NEW: Brainstorm your episode -->
+        <div class="checklist-item new-step">
+          <div class="circle"></div>
+          <div class="container">
+            <span class="label">Brainstorm your episode</span>
+            <div class="spacer"></div>
+            <button class="btn" id="brainstormStartBtn">Start</button>
+          </div>
+        </div>
+
+        <!-- 4. Schedule and invite your guest -->
+        <div class="checklist-item">
+          <div class="circle"></div>
+          <div class="container">
+            <span class="label">Schedule and invite your guest</span>
+          </div>
+        </div>
+
+        <!-- 5. Record your first episode or upload a recording -->
+        <div class="checklist-item">
+          <div class="circle"></div>
+          <div class="container">
+            <span class="label">Record your first episode or upload a recording</span>
+          </div>
+        </div>
+
+        <!-- 6. Review your magic episode and clips -->
+        <div class="checklist-item">
+          <div class="circle"></div>
+          <div class="container">
+            <span class="label">Review your magic episode and clips</span>
+          </div>
+        </div>
+
+        <!-- 7. Export your episode and watch it in high-quality video -->
+        <div class="checklist-item">
+          <div class="circle"></div>
+          <div class="container">
+            <span class="label">Export your episode and watch it in high-quality video</span>
+          </div>
+        </div>
+
+        <!-- 8. Publish and promote to your audience -->
+        <div class="checklist-item">
+          <div class="circle"></div>
+          <div class="container">
+            <span class="label">Publish and promote to your audience</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ====================== WORKSPACE PAGE ====================== -->
+    <div class="workspace-page" id="workspacePage">
+      <!-- Top Bar (reuse editor topbar) -->
+      <div class="editor-topbar">
+        <div class="topbar-left">
+          <button class="topbar-icon-btn" id="backFromWorkspace" title="Back">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M10 12L6 8L10 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <div class="topbar-divider"></div>
+          <button class="topbar-icon-btn" title="Undo">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 6h6a3 3 0 0 1 0 6H7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 8L4 6l2-2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <button class="topbar-icon-btn" title="Redo">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M12 6H6a3 3 0 0 0 0 6h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 8l2-2-2-2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+        <div class="topbar-center">
+          <span class="topbar-title" style="padding: 0;">Edit name</span>
+          <div class="topbar-divider" style="margin: 0 8px;"></div>
+          <div class="topbar-ratio">
+            <div class="topbar-ratio-icon"></div>
+            <span class="topbar-ratio-text">16:9</span>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <button class="topbar-btn-ghost">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 1.5c-1.82 0-3.3 1.48-3.3 3.3 0 1.5 1 2.76 2.35 3.15C5.13 8.35 3.5 9.4 3.5 11.5h9c0-2.1-1.63-3.15-3.55-3.55C10.3 7.56 11.3 6.3 11.3 4.8c0-1.82-1.48-3.3-3.3-3.3z" stroke="currentColor" stroke-width="1.2"/></svg>
+            Feedback
+          </button>
+          <button class="topbar-btn-secondary">Share</button>
+          <button class="topbar-btn-ghost" style="background: #222; border-radius: 8px;">+ Chat</button>
+        </div>
+      </div>
+
+      <div class="workspace-main">
+        <!-- Left Sidebar -->
+        <div class="workspace-sidebar" id="workspaceSidebar">
+          <div class="sidebar-header">
+            <div class="sidebar-home-icon">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M2 6l6-4.5L14 6v7.5a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6z" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 14.5V8h4v6.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+            <span class="sidebar-project-name">Project name</span>
+            <div class="sidebar-home-icon" style="color: #888;">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="4" cy="8" r="1" fill="currentColor"/><circle cx="8" cy="8" r="1" fill="currentColor"/><circle cx="12" cy="8" r="1" fill="currentColor"/></svg>
+            </div>
+          </div>
+
+          <!-- Source files -->
+          <div class="sidebar-section-label">Source files</div>
+          <div class="sidebar-item">
+            <div class="sidebar-item-icon thumbnail" style="background: #1a1a2e;">
+              <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><rect x="1" y="1" width="10" height="10" rx="1" fill="#333"/></svg>
+            </div>
+            <span class="sidebar-item-name">Nia & Jay</span>
+          </div>
+
+          <div class="sidebar-divider"></div>
+
+          <!-- Edits -->
+          <div class="sidebar-section-label">Edits</div>
+          <div class="sidebar-item">
+            <div class="sidebar-item-icon thumbnail" style="background: #1a1a2e;">
+              <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><rect x="1" y="1" width="10" height="10" rx="1" fill="#333"/></svg>
+            </div>
+            <span class="sidebar-item-name">The Courage to Be Seen: Ni...</span>
+          </div>
+          <div class="sidebar-item">
+            <div class="sidebar-item-icon">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M2 4h12M2 4v9a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V4M2 4l1-2h10l1 2" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+            <span class="sidebar-item-name">Magic Clips</span>
+          </div>
+          <div class="sidebar-item">
+            <div class="sidebar-item-icon">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M2 4h12M2 4v9a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V4M2 4l1-2h10l1 2" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+            <span class="sidebar-item-name">Segments</span>
+          </div>
+          <div class="sidebar-item">
+            <div class="sidebar-item-icon">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M2 4h12M2 4v9a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V4M2 4l1-2h10l1 2" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+            <span class="sidebar-item-name">Hooks</span>
+          </div>
+
+          <div class="sidebar-divider"></div>
+
+          <!-- Assets -->
+          <div class="sidebar-section-label">Assets</div>
+          <div class="sidebar-item active" id="sidebarScriptItem">
+            <div class="sidebar-item-icon">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M9 1H4a1.5 1.5 0 0 0-1.5 1.5v11A1.5 1.5 0 0 0 4 15h8a1.5 1.5 0 0 0 1.5-1.5V6L9 1z" stroke="#a78bfa" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 1v5h5" stroke="#a78bfa" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+            <span class="sidebar-item-name">Episode 1 script</span>
+            <span class="sidebar-new-badge">NEW</span>
+          </div>
+          <div class="sidebar-item">
+            <div class="sidebar-item-icon">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M9 1H4a1.5 1.5 0 0 0-1.5 1.5v11A1.5 1.5 0 0 0 4 15h8a1.5 1.5 0 0 0 1.5-1.5V6L9 1z" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 1v5h5" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+            <span class="sidebar-item-name">Show notes</span>
+          </div>
+          <div class="sidebar-item">
+            <div class="sidebar-item-icon">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M9 1H4a1.5 1.5 0 0 0-1.5 1.5v11A1.5 1.5 0 0 0 4 15h8a1.5 1.5 0 0 0 1.5-1.5V6L9 1z" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 1v5h5" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+            <span class="sidebar-item-name">Blog post</span>
+          </div>
+          <div class="sidebar-item">
+            <div class="sidebar-item-icon">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M9 1H4a1.5 1.5 0 0 0-1.5 1.5v11A1.5 1.5 0 0 0 4 15h8a1.5 1.5 0 0 0 1.5-1.5V6L9 1z" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 1v5h5" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+            <span class="sidebar-item-name">Instagram captions</span>
+          </div>
+          <div class="sidebar-item">
+            <div class="sidebar-item-icon">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M2 4h12M2 4v9a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V4M2 4l1-2h10l1 2" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+            <span class="sidebar-item-name">Exports</span>
+          </div>
+          <div class="sidebar-item">
+            <div class="sidebar-item-icon">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M2 4h12M2 4v9a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V4M2 4l1-2h10l1 2" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+            <span class="sidebar-item-name">Snapshots</span>
+          </div>
+        </div>
+
+        <!-- Doc content -->
+        <div class="workspace-content" style="position: relative;">
+          <div class="doc-body" id="docBody">
+            <!-- Populated by JS -->
+          </div>
+          <button class="ask-ai-btn" id="askAiBtn">
+            <svg width="14" height="14" viewBox="0 0 20 20" fill="none"><path d="M10 2l1.5 3.1 3.4.5-2.45 2.4.58 3.37L10 9.5l-3.03 1.87.58-3.37L5.1 5.6l3.4-.5L10 2z" fill="#fafafa"/></svg>
+            Ask AI
+          </button>
+        </div>
+
+        <!-- Co-Creator panel (right side) -->
+        <div class="workspace-cocreator" id="workspaceCocreator">
+          <div class="cocreator-panel">
+            <div class="cocreator-header">
+              <button class="cc-header-btn">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M9.5 2.5l-1.3 1.3M5.8 6.2L2 10v3.5h3.5l3.8-3.8M5.8 6.2l4-4 2.5 2.5-4 4M5.8 6.2l4 4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                Personalize
+              </button>
+              <button class="cc-header-icon-btn">
+                <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="5" cy="10" r="1" fill="currentColor"/><circle cx="10" cy="10" r="1" fill="currentColor"/><circle cx="15" cy="10" r="1" fill="currentColor"/></svg>
+              </button>
+              <button class="cc-header-icon-btn">
+                <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M6 6l8 8M14 6l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+              </button>
+            </div>
+
+            <div class="cocreator-messages" id="wsccMessages">
+              <!-- Messages rendered by JS -->
+            </div>
+
+            <div class="cocreator-input">
+              <div class="cc-input-box">
+                <input type="text" class="cc-input-field" id="wsccInput" placeholder="Ask anything..." autocomplete="off">
+                <div class="cc-input-actions">
+                  <button class="cc-add-btn">
+                    <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 1v12M1 7h12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                  </button>
+                  <button class="cc-send-btn" id="wsccSendBtn" disabled>
+                    <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 12V2M3 6l4-4 4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="cc-footer-text">AI can make mistakes. Check for accuracy. <a href="#">Give feedback</a></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Side nav -->
+        <div class="workspace-sidenav">
+          <button class="sidenav-item">
+            <svg viewBox="0 0 20 20" fill="none"><path d="M10 2l2.09 4.26L17 7.27l-3.5 3.41L14.18 16 10 13.77 5.82 16l.68-5.32L3 7.27l4.91-1.01L10 2z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>
+            <span>Co-Creator</span>
+          </button>
+          <button class="sidenav-item">
+            <svg viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="6" stroke="currentColor" stroke-width="1.2"/><path d="M10 7v3h3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+            <span>Brand</span>
+          </button>
+          <button class="sidenav-item">
+            <svg viewBox="0 0 20 20" fill="none"><rect x="3" y="5" width="14" height="10" rx="1" stroke="currentColor" stroke-width="1.2"/><path d="M3 9h14" stroke="currentColor" stroke-width="1.2"/></svg>
+            <span>Tracks</span>
+          </button>
+          <button class="sidenav-item">
+            <svg viewBox="0 0 20 20" fill="none"><rect x="3" y="3" width="6" height="6" rx="1" stroke="currentColor" stroke-width="1.2"/><rect x="11" y="3" width="6" height="6" rx="1" stroke="currentColor" stroke-width="1.2"/><rect x="3" y="11" width="6" height="6" rx="1" stroke="currentColor" stroke-width="1.2"/><rect x="11" y="11" width="6" height="6" rx="1" stroke="currentColor" stroke-width="1.2"/></svg>
+            <span>Layout</span>
+          </button>
+          <button class="sidenav-item">
+            <svg viewBox="0 0 20 20" fill="none"><path d="M3 15h14M3 10h14M3 5h10" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+            <span>Captions</span>
+          </button>
+          <button class="sidenav-item">
+            <svg viewBox="0 0 20 20" fill="none"><rect x="4" y="3" width="12" height="14" rx="1" stroke="currentColor" stroke-width="1.2"/><path d="M8 7h4M8 10h4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+            <span>Your media</span>
+          </button>
+          <button class="sidenav-item">
+            <svg viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7" stroke="currentColor" stroke-width="1.2"/><path d="M10 6v4l2.5 2.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+            <span>Stock</span>
+          </button>
+          <button class="sidenav-item">
+            <svg viewBox="0 0 20 20" fill="none"><path d="M10 3v14M6 5.5C6 4.67 7.79 4 10 4s4 .67 4 1.5v9c0 .83-1.79 1.5-4 1.5s-4-.67-4-1.5v-9z" stroke="currentColor" stroke-width="1.2"/></svg>
+            <span>Music</span>
+          </button>
+          <button class="sidenav-item">
+            <svg viewBox="0 0 20 20" fill="none"><path d="M4 5h12M4 10h12M4 15h8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            <span>Text</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ====================== CO-CREATOR PAGE (Full-screen chat) ====================== -->
+    <div class="cocreator-page" id="cocreatorPage">
+      <div class="cocreator-fullscreen">
+        <div class="cocreator-panel">
+          <div class="cocreator-header">
+            <span class="cocreator-title">
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 2l1.5 3.1 3.4.5-2.45 2.4.58 3.37L10 9.5l-3.03 1.87.58-3.37L5.1 5.6l3.4-.5L10 2z" fill="#7848ff"/></svg>
+              Co-Creator
+            </span>
+          </div>
+
+          <div class="cocreator-messages" id="ccMessages">
+            <!-- Messages rendered by JS -->
+          </div>
+
+          <div class="cocreator-input">
+            <div class="cc-input-box">
+              <input type="text" class="cc-input-field" id="ccInput" placeholder="Ask anything..." autocomplete="off">
+              <div class="cc-input-actions">
+                <button class="cc-add-btn">
+                  <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 1v12M1 7h12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                </button>
+                <button class="cc-send-btn" id="ccSendBtn" disabled>
+                  <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 12V2M3 6l4-4 4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="cc-footer-text">AI can make mistakes. Check for accuracy. <a href="#">Give feedback</a></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ============================================================
+    // Navigation: Milestones ↔ Co-Creator
+    // ============================================================
+    const milestonesPage = document.getElementById('milestonesPage');
+    const cocreatorPage = document.getElementById('cocreatorPage');
+    const brainstormBtn = document.getElementById('brainstormStartBtn');
+    const workspacePage = document.getElementById('workspacePage');
+    const backFromWorkspace = document.getElementById('backFromWorkspace');
+
+    brainstormBtn.addEventListener('click', () => {
+      milestonesPage.classList.add('hidden');
+      cocreatorPage.classList.add('visible');
+      startBrainstormFlow();
+    });
+
+    backFromWorkspace.addEventListener('click', () => {
+      workspacePage.classList.remove('visible');
+      cocreatorPage.classList.add('visible');
+    });
+
+    // ============================================================
+    // Co-Creator Chat Engine
+    // ============================================================
+    const ccMessages = document.getElementById('ccMessages');
+    const ccInput = document.getElementById('ccInput');
+    const ccSendBtn = document.getElementById('ccSendBtn');
+
+    let chatState = 'idle';
+    let flowStarted = false;
+
+    // Enable/disable send button based on input
+    ccInput.addEventListener('input', () => {
+      ccSendBtn.disabled = !ccInput.value.trim();
+    });
+
+    ccInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey && ccInput.value.trim()) {
+        e.preventDefault();
+        handleUserInput(ccInput.value.trim());
+      }
+    });
+
+    ccSendBtn.addEventListener('click', () => {
+      if (ccInput.value.trim()) {
+        handleUserInput(ccInput.value.trim());
+      }
+    });
+
+    // --- Rendering helpers ---
+    function scrollChat() {
+      requestAnimationFrame(() => {
+        ccMessages.scrollTop = ccMessages.scrollHeight;
+      });
+    }
+
+    function addAgentMsg(html) {
+      return new Promise(resolve => {
+        removeTyping();
+        const div = document.createElement('div');
+        div.className = 'cc-msg-agent';
+        div.innerHTML = `<div class="cc-bubble">${html}</div>`;
+        ccMessages.appendChild(div);
+        scrollChat();
+        setTimeout(resolve, 100);
+      });
+    }
+
+    function addUserMsg(text) {
+      const div = document.createElement('div');
+      div.className = 'cc-msg-user';
+      div.innerHTML = `<div class="cc-bubble">${text}</div>`;
+      ccMessages.appendChild(div);
+      scrollChat();
+    }
+
+    function showTyping() {
+      return new Promise(resolve => {
+        const div = document.createElement('div');
+        div.className = 'cc-typing';
+        div.id = 'ccTyping';
+        div.innerHTML = `<span class="cc-typing-dot"></span><span class="cc-typing-dot"></span><span class="cc-typing-dot"></span>`;
+        ccMessages.appendChild(div);
+        scrollChat();
+        setTimeout(resolve, 800);
+      });
+    }
+
+    function removeTyping() {
+      const el = document.getElementById('ccTyping');
+      if (el) el.remove();
+    }
+
+    function showChips(options) {
+      return new Promise(resolve => {
+        const container = document.createElement('div');
+        container.className = 'cc-quick-replies';
+        container.id = 'ccChips';
+
+        options.forEach(opt => {
+          const chip = document.createElement('button');
+          chip.className = 'cc-chip';
+          chip.textContent = opt.label;
+          chip.addEventListener('click', () => {
+            container.remove();
+            addUserMsg(opt.label);
+            resolve(opt.value);
+          });
+          container.appendChild(chip);
+        });
+
+        ccMessages.appendChild(container);
+        scrollChat();
+      });
+    }
+
+    function removeChips() {
+      const el = document.getElementById('ccChips');
+      if (el) el.remove();
+    }
+
+    function waitForInput() {
+      return new Promise(resolve => {
+        ccInput.focus();
+        const handler = (text) => {
+          resolve(text);
+        };
+        window._pendingInputHandler = handler;
+      });
+    }
+
+    function handleUserInput(text) {
+      addUserMsg(text);
+      ccInput.value = '';
+      ccSendBtn.disabled = true;
+
+      if (window._pendingInputHandler) {
+        const handler = window._pendingInputHandler;
+        window._pendingInputHandler = null;
+        handler(text);
+      }
+    }
+
+    // --- Brainstorm Flow ---
+    // Two paths: users who have an idea vs. users who need help finding one.
+
+    async function startBrainstormFlow() {
+      if (flowStarted) return;
+      flowStarted = true;
+      ccMessages.innerHTML = '';
+
+      const profile = {};
+
+      // ─── 1. WARM WELCOME ───────────────────────────────
+      await showTyping();
+      await addAgentMsg("Hey, welcome! I'm your Co-Creator — think of me as your podcast producer.");
+
+      await showTyping();
+      await addAgentMsg("I'm here to help you brainstorm your first episode. Let's figure out what you're going to make.");
+
+      // ─── 2. THE FORK — do they have an idea or not? ────
+      await delay(400);
+      await showTyping();
+      await addAgentMsg("Quick question to start — <strong>where are you at right now?</strong>");
+
+      const startingPoint = await showChips([
+        { label: "I already have a podcast idea", value: 'has-idea' },
+        { label: "I want to start a podcast but not sure about what", value: 'no-idea' },
+      ]);
+
+      if (startingPoint === 'has-idea') {
+        await runHasIdeaPath(profile);
+      } else {
+        await runDiscoveryPath(profile);
+      }
+
+      // ─── SHARED: Format + Episode concepts + Structure ─
+      await runEpisodePlanning(profile);
+    }
+
+    // ══════════════════════════════════════════════════════
+    // PATH A: User already has an idea
+    // ══════════════════════════════════════════════════════
+    async function runHasIdeaPath(profile) {
+      await showTyping();
+      await addAgentMsg("Nice! Love that you already have something in mind.");
+
+      await delay(200);
+      await showTyping();
+      await addAgentMsg("<strong>Tell me about it</strong> — what's the podcast about? Don't worry about making it sound perfect, just tell me like you'd tell a friend.");
+
+      profile.topic = await waitForInput();
+
+      // React and dig into the angle
+      await showTyping();
+      await addAgentMsg(`<strong>${profile.topic}</strong> — I like where this is going.`);
+
+      await showTyping();
+      await addAgentMsg("And <strong>who's it for?</strong> When you picture your ideal listener, who are they?");
+
+      profile.audience = await waitForInput();
+
+      // Ask about their unique angle
+      await showTyping();
+      await addAgentMsg(`OK so we're talking to <strong>${profile.audience}</strong> — great. That already helps me think about tone and format.`);
+
+      await delay(300);
+      await showTyping();
+      await addAgentMsg("Now the important question — <strong>what makes your take different?</strong> There might be other shows in this space. What's the thing only you can bring to it?");
+
+      profile.angle = await waitForInput();
+
+      await showTyping();
+      await addAgentMsg(`"${profile.angle}" — that's a real angle. That's what turns a podcast into a <em>must-listen</em>.`);
+
+      // Ask about first episode ideas
+      await delay(300);
+      await showTyping();
+      await addAgentMsg("Now let's zoom into episode one. <strong>Do you already have an idea for what your first episode should be about?</strong>");
+
+      const hasEpIdea = await showChips([
+        { label: "Yes, I have an idea", value: 'yes' },
+        { label: "Not yet — help me figure it out", value: 'no' },
+      ]);
+
+      if (hasEpIdea === 'yes') {
+        await showTyping();
+        await addAgentMsg("Let's hear it — <strong>what are you thinking for episode one?</strong>");
+
+        profile.episodeIdea = await waitForInput();
+
+        await showTyping();
+        await addAgentMsg(`OK, "${profile.episodeIdea}" — let me think about how to make that land as a first episode...`);
+
+        await delay(300);
+        await showTyping();
+        await addAgentMsg("Here's my take as your producer: a first episode needs to do two things — <strong>hook people</strong> and <strong>tell them what they'll get from your show</strong>.");
+
+        await showTyping();
+        await addAgentMsg(`Your idea works. Let me shape it into something structured so you're ready to record.`);
+
+        // We'll skip concept generation and go straight to structure
+        profile.skipConcepts = true;
+      } else {
+        await showTyping();
+        await addAgentMsg("No problem — that's exactly what I'm here for. Let me come up with some ideas based on everything you've told me.");
+        profile.skipConcepts = false;
+      }
+    }
+
+    // ══════════════════════════════════════════════════════
+    // PATH B: User needs help discovering their podcast idea
+    // ══════════════════════════════════════════════════════
+    async function runDiscoveryPath(profile) {
+      await showTyping();
+      await addAgentMsg("That's totally fine — a lot of the best podcasts started without a clear idea. Let's find yours together.");
+
+      await delay(300);
+      await showTyping();
+      await addAgentMsg("I'm going to ask you a few questions. Don't overthink them — there are no wrong answers. Just go with your gut.");
+
+      // What do they care about?
+      await delay(400);
+      await showTyping();
+      await addAgentMsg("<strong>What's a topic you could talk about for hours</strong> — the thing you bring up at dinner parties, or the rabbit hole you fall into at midnight?");
+
+      const passionTopic = await waitForInput();
+
+      // What's their world?
+      await showTyping();
+      await addAgentMsg(`${passionTopic} — interesting. Tell me more.`);
+
+      await showTyping();
+      await addAgentMsg("<strong>What's your relationship to it?</strong> Are you an expert, a learner, a curious outsider? There's no right answer — each makes for a different kind of show.");
+
+      const relationship = await showChips([
+        { label: "I'm an expert — it's my career or deep skill", value: 'expert' },
+        { label: "I'm a practitioner — I do it but I'm still learning", value: 'practitioner' },
+        { label: "I'm a curious explorer — I just find it fascinating", value: 'explorer' },
+      ]);
+      profile.relationship = relationship;
+
+      // React and explore
+      await showTyping();
+      if (relationship === 'expert') {
+        await addAgentMsg("That's a strong foundation. Expert-led shows build authority fast — people come for the knowledge and stay for your perspective.");
+      } else if (relationship === 'practitioner') {
+        await addAgentMsg("Practitioner shows are underrated. Your audience gets to learn <em>alongside</em> you — that's actually more relatable than someone who already has all the answers.");
+      } else {
+        await addAgentMsg("Explorer shows are some of the most bingeable podcasts out there. Think about it — your curiosity becomes the listener's curiosity. You're asking the questions they want answered.");
+      }
+
+      // Who would listen?
+      await delay(300);
+      await showTyping();
+      await addAgentMsg("Now — <strong>who do you imagine listening to this?</strong> People like you? Beginners? Professionals? Friends who are always asking you about this stuff?");
+
+      profile.audience = await waitForInput();
+
+      // What's missing in this space?
+      await showTyping();
+      await addAgentMsg(`${profile.audience} — got it. I'm starting to see the shape of this show.`);
+
+      await delay(200);
+      await showTyping();
+      await addAgentMsg(`One more thing that'll help me — <strong>is there something about ${passionTopic} that bugs you?</strong> Something people always get wrong, or a perspective that's missing?`);
+
+      const frustration = await waitForInput();
+
+      // Synthesize — propose the podcast concept
+      await showTyping();
+      await addAgentMsg("OK, I think I see your show. Let me pitch it back to you...");
+
+      await delay(1200);
+
+      // Build the podcast concept based on their relationship type
+      let showConcept, showAngle;
+      if (relationship === 'expert') {
+        showConcept = `A show where you share what you've learned about <strong>${passionTopic}</strong> — the real stuff, not the surface-level takes. Your angle: "${frustration}". Each episode gives ${profile.audience} something they can actually use.`;
+        showAngle = frustration;
+      } else if (relationship === 'practitioner') {
+        showConcept = `A show that documents your journey with <strong>${passionTopic}</strong> — what you're learning, what's working, what's not. Your angle: "${frustration}". ${profile.audience} follow along because you're figuring it out in real time, and that's honest and refreshing.`;
+        showAngle = frustration;
+      } else {
+        showConcept = `A show where you explore <strong>${passionTopic}</strong> through conversations, research, and stories — driven by your genuine curiosity. Your angle: "${frustration}". ${profile.audience} tune in because you ask the questions they never thought to ask.`;
+        showAngle = frustration;
+      }
+
+      await addAgentMsg(`
+        <div style="background: #1d1d1d; border: 1px solid #7848ff; border-radius: 10px; padding: 16px;">
+          <div style="font-weight: 600; margin-bottom: 8px; color: #a78bfa;">Your podcast concept</div>
+          <div style="font-size: 14px; line-height: 22px;">${showConcept}</div>
+        </div>
+      `);
+
+      await delay(500);
+      await showTyping();
+      await addAgentMsg("How does that feel? Is that the show you want to make?");
+
+      const conceptReaction = await showChips([
+        { label: "Yes — that's it!", value: 'yes' },
+        { label: "Close, but I'd adjust something", value: 'adjust' },
+        { label: "Not quite — let me explain", value: 'rethink' },
+      ]);
+
+      if (conceptReaction === 'adjust') {
+        await showTyping();
+        await addAgentMsg("What would you change?");
+        const adjustment = await waitForInput();
+        await showTyping();
+        await addAgentMsg(`Got it — let's go with that adjusted version. That actually makes it even more <em>you</em>.`);
+        showAngle = adjustment;
+      } else if (conceptReaction === 'rethink') {
+        await showTyping();
+        await addAgentMsg("No worries — tell me what feels off, or what direction you'd rather go.");
+        const rethink = await waitForInput();
+        await showTyping();
+        await addAgentMsg(`OK, I hear you. Let's pivot — that direction actually has a lot of potential. Let's build the first episode around that.`);
+        showAngle = rethink;
+      } else {
+        await showTyping();
+        await addAgentMsg("Let's go! Now that we know what the show is, let's plan your first episode.");
+      }
+
+      profile.topic = passionTopic;
+      profile.angle = showAngle;
+      profile.skipConcepts = false;
+    }
+
+    // ══════════════════════════════════════════════════════
+    // SHARED: Episode planning (format → concepts → structure)
+    // ══════════════════════════════════════════════════════
+    async function runEpisodePlanning(profile) {
+
+      // ─── FORMAT ────────────────────────────────────────
+      await delay(300);
+      await showTyping();
+      await addAgentMsg("For your first episode, <strong>how do you want to show up?</strong>");
+
+      const format = await showChips([
+        { label: "Just me — solo episode", value: 'solo' },
+        { label: "Bring on a guest", value: 'interview' },
+        { label: "Me + a co-host", value: 'cohost' },
+        { label: "Help me decide", value: 'help' },
+      ]);
+      profile.format = format;
+
+      // Producer advice on format
+      await showTyping();
+      if (format === 'solo') {
+        await addAgentMsg("Solo is great for a first episode — it lets your audience hear <strong>your</strong> voice and point of view, unfiltered.");
+        await showTyping();
+        await addAgentMsg("Pro tip: keep it under 20 minutes. Say one big thing well rather than five things loosely.");
+      } else if (format === 'interview') {
+        await addAgentMsg("Interviews are a great way to launch — you get to ride your guest's energy, and they'll likely share the episode with their audience too.");
+        await showTyping();
+        await addAgentMsg("Pro tip: don't just ask questions — have a point of view. The best interviews feel like a conversation, not a Q&A.");
+      } else if (format === 'cohost') {
+        await addAgentMsg("Co-hosted shows have great energy. The back-and-forth gives listeners something dynamic to latch onto.");
+        await showTyping();
+        await addAgentMsg("Pro tip: agree on your roles. One of you drives the topic, the other challenges and riffs.");
+      } else {
+        await addAgentMsg("Here's my honest take: <strong>go solo for episode one.</strong>");
+        await showTyping();
+        await addAgentMsg("It forces you to find your voice. Your audience needs to hear <strong>you</strong> before you bring in guests. Plus, it's simpler to produce.");
+        profile.format = 'solo';
+      }
+
+      // ─── EPISODE CONCEPTS (or structure for existing idea) ─
+      if (profile.skipConcepts && profile.episodeIdea) {
+        // User already had an episode idea — go straight to structure
+        await delay(400);
+        await showTyping();
+        await addAgentMsg("Let me build out a structure for your episode idea:");
+
+        await delay(400);
+        const structure = getEpisodeStructure(profile);
+        await renderStructure(structure);
+
+      } else {
+        // Generate 3 episode concepts
+        await delay(400);
+        await showTyping();
+        await addAgentMsg("OK, let me pitch you <strong>3 ideas for your first episode</strong>...");
+
+        await delay(300);
+        await showTyping();
+        await addAgentMsg("Give me a second...");
+        await delay(1800);
+
+        const episodes = getEpisodeConcepts(profile);
+
+        await addAgentMsg(`
+          <div style="margin-top: 4px;">
+            ${episodes.map((ep, i) => `
+              <div style="background: #1d1d1d; border: 1px solid #2b2b2b; border-radius: 10px; padding: 14px; margin-bottom: ${i < 2 ? '8px' : '0'};">
+                <div style="font-weight: 600; margin-bottom: 6px;">
+                  <span style="color: #a78bfa;">${i + 1}.</span> "${ep.title}"
+                </div>
+                <div style="color: #bbb; font-size: 13px; line-height: 20px; margin-bottom: 8px;">${ep.description}</div>
+                <div style="color: #888; font-size: 12px; font-style: italic;">Hook: "${ep.hook}"</div>
+              </div>
+            `).join('')}
+          </div>
+        `);
+
+        await delay(500);
+        await showTyping();
+        await addAgentMsg("Any of these hit? Or tell me what you'd change.");
+
+        const pickChoice = await showChips([
+          { label: `#1 — "${episodes[0].shortTitle}"`, value: '0' },
+          { label: `#2 — "${episodes[1].shortTitle}"`, value: '1' },
+          { label: `#3 — "${episodes[2].shortTitle}"`, value: '2' },
+          { label: "I want to tweak one", value: 'tweak' },
+          { label: "I have my own idea", value: 'custom' },
+        ]);
+
+        let chosenEpisode;
+        if (pickChoice === 'tweak') {
+          await showTyping();
+          await addAgentMsg("Which one, and what would you change?");
+          await waitForInput();
+          await showTyping();
+          await addAgentMsg("Love that. Let's run with your version.");
+          chosenEpisode = episodes[0];
+        } else if (pickChoice === 'custom') {
+          await showTyping();
+          await addAgentMsg("Let's hear it.");
+          profile.episodeIdea = await waitForInput();
+          await showTyping();
+          await addAgentMsg(`That's solid. Let me structure it for you.`);
+          chosenEpisode = { title: profile.episodeIdea };
+        } else {
+          chosenEpisode = episodes[parseInt(pickChoice)];
+          await showTyping();
+          await addAgentMsg(`Great pick. "${chosenEpisode.title}" is the kind of episode that hooks people from minute one.`);
+        }
+
+        // Structure
+        await delay(300);
+        await showTyping();
+        await addAgentMsg("Now let me give you a structure so you're not staring at a blank page when you hit record:");
+
+        await delay(400);
+        const structure = getEpisodeStructure(profile);
+        await renderStructure(structure);
+      }
+
+      // ─── WRAP UP ───────────────────────────────────────
+      await delay(500);
+      await showTyping();
+      await addAgentMsg("That's your episode. You don't need to script every word — just follow this flow and talk naturally.");
+
+      await delay(300);
+      await showTyping();
+      await addAgentMsg("One last thing from me as your producer: <strong>don't overthink the first one.</strong> The best episode 1 is the one that exists. You can always improve from here.");
+
+      await delay(300);
+      await showTyping();
+      await addAgentMsg("Want me to <strong>save this as your episode script</strong>? You'll be able to find it in your project assets and use it when you're ready to record.");
+
+      const saveChoice = await showChips([
+        { label: "Yes, save it!", value: 'save' },
+        { label: "Let me tweak it more first", value: 'tweak' },
+      ]);
+
+      if (saveChoice === 'tweak') {
+        await showTyping();
+        await addAgentMsg("Sure — what would you like to change?");
+        await waitForInput();
+        await showTyping();
+        await addAgentMsg("Updated! Now let me save that for you.");
+      }
+
+      // Save animation
+      await showTyping();
+      await addAgentMsg(`
+        <div style="background: #1d1d1d; border: 1px solid #7848ff; border-radius: 10px; padding: 14px; display: flex; align-items: center; gap: 12px;">
+          <div style="width: 32px; height: 32px; border-radius: 8px; background: #0d0d0d; display: flex; align-items: center; justify-content: center;">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M9 1H3.5C2.67 1 2 1.67 2 2.5v11c0 .83.67 1.5 1.5 1.5h9c.83 0 1.5-.67 1.5-1.5V6L9 1z" stroke="#a78bfa" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 1v5h5" stroke="#a78bfa" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div>
+            <div style="font-weight: 600; font-size: 13px; color: #fafafa;">Episode 1 script</div>
+            <div style="font-size: 11px; color: #888; margin-top: 2px;">Saved to Assets • Just now</div>
+          </div>
+          <div style="margin-left: auto; background: #7848ff; border-radius: 100px; padding: 2px 7px; font-size: 11px; font-weight: 600; color: #fafafa;">NEW</div>
+        </div>
+      `);
+
+      await delay(600);
+      await showTyping();
+      await addAgentMsg("Done! Your episode script is saved in your project's <strong>Assets</strong>. You can open it anytime to review or edit.");
+
+      await delay(300);
+      await showTyping();
+      await addAgentMsg("You're all set! You can find your episode script in your project's Assets anytime. Just click on it to open and edit.");
+
+      await delay(500);
+      await showTyping();
+      await addAgentMsg("Go make something great! 🚀");
+
+      await delay(1000);
+
+      // Return to milestones with brainstorm step completed + episode script asset
+      returnToMilestonesWithScript(profile);
+    }
+
+    // ── Render episode structure ─────────────────────────
+    async function renderStructure(structure) {
+      await addAgentMsg(`
+        <div style="margin-top: 4px;">
+          ${structure.map((section, i) => `
+            <div style="display: flex; gap: 10px; margin-bottom: ${i < structure.length - 1 ? '12px' : '0'};">
+              <div style="width: 24px; height: 24px; border-radius: 50%; background: ${i === 0 ? '#7848ff' : '#2b2b2b'}; color: #fafafa; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">${i + 1}</div>
+              <div>
+                <div style="font-weight: 600; font-size: 13px; margin-bottom: 2px;">${section.title}</div>
+                <div style="color: #999; font-size: 12px; line-height: 18px;">${section.detail}</div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `);
+    }
+
+    // ── Episode concept generator ────────────────────────
+    function getEpisodeConcepts(profile) {
+      const t = profile.topic;
+      const aud = profile.audience;
+      const angle = profile.angle;
+
+      return [
+        {
+          title: `Why ${t} Is Broken (And What Nobody's Saying)`,
+          shortTitle: `Why ${t} Is Broken`,
+          description: `Open with a bold take on what's wrong with how most people approach ${t}. Use your perspective — "${angle}" — as the lens. This positions you as someone who thinks differently.`,
+          hook: `Everyone's talking about ${t}, but they're missing the point. Here's what I wish someone told me.`,
+        },
+        {
+          title: `The ${t} Starter Kit — Everything I Wish I Knew`,
+          shortTitle: `The Starter Kit`,
+          description: `A practical, generous first episode that gives ${aud} a clear starting point. Share your framework, your mistakes, your shortcuts. People remember the person who helped them early on.`,
+          hook: `If you're just getting into ${t}, this is the episode that saves you six months of trial and error.`,
+        },
+        {
+          title: `My Story With ${t} (And Why I'm Starting This Show)`,
+          shortTitle: `My Story`,
+          description: `The personal origin story. How you got into ${t}, what changed for you, and why you're starting this podcast now. This builds trust and connection with ${aud} before you teach anything.`,
+          hook: `I've been thinking about this for a while. Here's why I finally hit record.`,
+        },
+      ];
+    }
+
+    // ── Episode structure generator ──────────────────────
+    function getEpisodeStructure(profile) {
+      if (profile.format === 'interview') {
+        return [
+          { title: 'Cold open (30 sec)', detail: `Start with the most interesting thing your guest says — pull a quote from later in the conversation to hook listeners.` },
+          { title: 'Your intro (1-2 min)', detail: `Quick: who you are, what this show is about, and why this guest matters to ${profile.audience}.` },
+          { title: 'Guest story (5-8 min)', detail: `Let your guest tell their story. Don't interrupt — just guide. "How did you get into this?"` },
+          { title: 'The deep dive (10-15 min)', detail: `This is where you explore your angle: "${profile.angle}". Push back gently. Share your own take.` },
+          { title: 'Rapid fire / Listener takeaway (3-5 min)', detail: `End with something actionable. "If someone listening wants to start today, what's step one?"` },
+          { title: 'Close + CTA (1 min)', detail: `Thank the guest, tell listeners what's coming next, ask them to subscribe.` },
+        ];
+      }
+
+      if (profile.format === 'cohost') {
+        return [
+          { title: 'Banter intro (1-2 min)', detail: `Start natural — a quick story from your week that connects to today's topic.` },
+          { title: 'Set up the topic (2-3 min)', detail: `Frame why ${profile.audience} should care about this right now.` },
+          { title: 'Point / counterpoint (10-15 min)', detail: `Your angle — "${profile.angle}" — is the thread. Disagree a little — that's where the energy lives.` },
+          { title: 'Listener scenario (3-5 min)', detail: `Pick a real situation someone in ${profile.audience} would face. Talk through it together.` },
+          { title: 'Wrap + tease (2 min)', detail: `One takeaway each. Tease what's coming next episode.` },
+        ];
+      }
+
+      // Solo (default)
+      return [
+        { title: 'The hook (30 sec)', detail: `Open with something unexpected — a question, a bold claim, a personal moment. Earn their attention before you introduce yourself.` },
+        { title: 'Who you are + why this show (1-2 min)', detail: `Quick intro: who you are, what ${profile.topic} means to you, and what listeners will get from this show.` },
+        { title: 'The big idea (5-8 min)', detail: `The heart of the episode. Share your perspective: "${profile.angle}". Tell a story that makes it real — specifics are what people remember.` },
+        { title: 'Make it practical (3-5 min)', detail: `Give ${profile.audience} something they can do <strong>today</strong>. One action, one framework, one question to ask themselves.` },
+        { title: 'Close strong (1-2 min)', detail: `Recap the one big takeaway. Tell them what's coming next. Ask them to subscribe if this resonated.` },
+      ];
+    }
+
+    // ── Return to milestones with completed brainstorm + episode asset ──
+    function returnToMilestonesWithScript(profile) {
+      cocreatorPage.classList.remove('visible');
+      milestonesPage.classList.remove('hidden');
+
+      // Mark brainstorm step as completed
+      const brainstormStep = document.querySelector('.checklist-item.new-step');
+      if (brainstormStep) {
+        const circle = brainstormStep.querySelector('.circle');
+        circle.classList.add('completed');
+        circle.innerHTML = '<svg viewBox="0 0 10 10" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M1.5 5.5L4 8L8.5 2" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        const label = brainstormStep.querySelector('.label');
+        label.classList.add('completed-text');
+        const btn = brainstormStep.querySelector('.btn');
+        if (btn) btn.remove();
+      }
+
+      // Add "Episode 1 script" asset below the milestones
+      const steps = document.querySelector('.steps');
+      const existingAsset = document.getElementById('episodeAsset');
+      if (!existingAsset) {
+        const assetItem = document.createElement('div');
+        assetItem.id = 'episodeAsset';
+        assetItem.className = 'episode-asset-item';
+        assetItem.innerHTML = `
+          <div class="episode-asset-icon">
+            <svg width="20" height="20" viewBox="0 0 16 16" fill="none"><path d="M9 1H3.5C2.67 1 2 1.67 2 2.5v11c0 .83.67 1.5 1.5 1.5h9c.83 0 1.5-.67 1.5-1.5V6L9 1z" stroke="#a78bfa" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 1v5h5" stroke="#a78bfa" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div class="episode-asset-info">
+            <span class="episode-asset-name">Episode 1 script</span>
+            <span class="episode-asset-meta">Created by Co-Creator • Just now</span>
+          </div>
+          <span class="sidebar-new-badge">NEW</span>
+          <svg class="episode-asset-arrow" width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M6 4l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        `;
+        steps.parentNode.insertBefore(assetItem, steps.nextSibling);
+
+        // Click to open workspace
+        assetItem.addEventListener('click', () => {
+          showWorkspaceView(profile);
+        });
+
+        // Animate it in
+        requestAnimationFrame(() => assetItem.classList.add('visible'));
+      }
+    }
+
+    // ── Show workspace view with saved doc ──────────────
+    function showWorkspaceView(profile) {
+      cocreatorPage.classList.remove('visible');
+      milestonesPage.classList.add('hidden');
+      workspacePage.classList.add('visible');
+      // Reset co-creator panel to closed
+      document.getElementById('workspaceCocreator').classList.remove('open');
+
+      const docBody = document.getElementById('docBody');
+      const structure = getEpisodeStructure(profile);
+      const topic = profile.topic || 'your topic';
+      const audience = profile.audience || 'your listeners';
+      const angle = profile.angle || 'your unique perspective';
+      const formatLabel = { solo: 'Solo episode', interview: 'Interview', cohost: 'Co-hosted' }[profile.format] || 'Solo episode';
+
+      docBody.innerHTML = `
+        <h1>Episode 1 Script</h1>
+        <p class="doc-subtitle">
+          Created by Co-Creator • ${formatLabel} format
+        </p>
+
+        <div class="doc-section" id="doc-section-concept">
+          <h2>Show concept</h2>
+          <p>A podcast about <strong>${topic}</strong>, made for <strong>${audience}</strong>.</p>
+          <div class="doc-quote">"${angle}"</div>
+          <div style="margin-top: 12px;">
+            <span class="doc-tag">${formatLabel}</span>
+            <span class="doc-tag">${topic}</span>
+          </div>
+        </div>
+
+        <div class="doc-section" id="doc-section-structure">
+          <h2>Episode structure</h2>
+          ${structure.map((section, i) => `
+            <div class="doc-step" id="doc-step-${i}">
+              <div class="doc-step-number ${i === 0 ? 'first' : ''}">${i + 1}</div>
+              <div class="doc-step-content">
+                <h3>${section.title}</h3>
+                <p>${section.detail}</p>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+
+        <div class="doc-section" id="doc-section-reminders">
+          <h2>Key reminders</h2>
+          <p>• Don't overthink it — the best episode 1 is the one that exists.</p>
+          <p>• Be specific — specifics are what people remember.</p>
+          <p>• Earn their attention before you introduce yourself.</p>
+          <p>• End with a clear takeaway and a reason to come back.</p>
+        </div>
+
+        <div class="doc-section" style="margin-top: 32px; padding: 16px; background: #1d1d1d; border-radius: 10px; border: 1px solid #2b2b2b;">
+          <p style="color: #888; font-size: 12px; margin-bottom: 0;">💡 This script was generated by Co-Creator based on your brainstorm session. You can edit it directly or ask Co-Creator to refine specific sections.</p>
+        </div>
+      `;
+
+      // Make doc sections selectable (don't auto-open Co-Creator)
+      setTimeout(() => initDocSelection(profile), 500);
+    }
+
+    // ── Doc selection + Ask AI flow ─────────────────────────
+    function initDocSelection(profile) {
+      const docBody = document.getElementById('docBody');
+      const askAiBtn = document.getElementById('askAiBtn');
+      const cocreatorPanel = document.getElementById('workspaceCocreator');
+      let selectedElement = null;
+      let selectedText = '';
+
+      // Make all doc-steps and doc-sections selectable
+      docBody.querySelectorAll('.doc-step, .doc-section').forEach(el => {
+        el.classList.add('selectable');
+        el.addEventListener('click', (e) => {
+          e.stopPropagation();
+
+          // Deselect previous
+          if (selectedElement) selectedElement.classList.remove('selected-section');
+
+          selectedElement = el;
+          selectedElement.classList.add('selected-section');
+
+          // Get text content for context
+          selectedText = el.querySelector('.doc-step-content')
+            ? el.querySelector('.doc-step-content').textContent.trim()
+            : el.textContent.trim();
+
+          // Position the Ask AI button near the selected element
+          const rect = el.getBoundingClientRect();
+          const parentRect = docBody.parentElement.getBoundingClientRect();
+          askAiBtn.style.top = (rect.top - parentRect.top + rect.height + 8) + 'px';
+          askAiBtn.style.right = '48px';
+          askAiBtn.classList.add('visible');
+        });
+      });
+
+      // Click outside to deselect
+      docBody.addEventListener('click', (e) => {
+        if (!e.target.closest('.doc-step') && !e.target.closest('.doc-section')) {
+          if (selectedElement) selectedElement.classList.remove('selected-section');
+          selectedElement = null;
+          askAiBtn.classList.remove('visible');
+        }
+      });
+
+      // Ask AI button handler
+      askAiBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        askAiBtn.classList.remove('visible');
+
+        // Open Co-Creator panel
+        cocreatorPanel.classList.add('open');
+
+        // Highlight the selected section
+        if (selectedElement) {
+          selectedElement.classList.add('doc-highlight');
+        }
+
+        // Start the Co-Creator with context about the selected section
+        initWorkspaceCocreator(profile, selectedText, selectedElement);
+      });
+    }
+
+    // ══════════════════════════════════════════════════════
+    // Workspace Co-Creator — iterate on the script
+    // ══════════════════════════════════════════════════════
+    function initWorkspaceCocreator(profile, selectedText, selectedElement) {
+      const wsMessages = document.getElementById('wsccMessages');
+      const wsInput = document.getElementById('wsccInput');
+      const wsSendBtn = document.getElementById('wsccSendBtn');
+
+      // Clear previous messages
+      wsMessages.innerHTML = '';
+
+      wsInput.addEventListener('input', () => {
+        wsSendBtn.disabled = !wsInput.value.trim();
+      });
+
+      wsInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey && wsInput.value.trim()) {
+          e.preventDefault();
+          handleWsInput(wsInput.value.trim());
+        }
+      });
+
+      wsSendBtn.addEventListener('click', () => {
+        if (wsInput.value.trim()) {
+          handleWsInput(wsInput.value.trim());
+        }
+      });
+
+      function scrollWs() {
+        requestAnimationFrame(() => { wsMessages.scrollTop = wsMessages.scrollHeight; });
+      }
+
+      function addWsAgent(html) {
+        return new Promise(resolve => {
+          removeWsTyping();
+          const div = document.createElement('div');
+          div.className = 'cc-msg-agent';
+          div.innerHTML = `<div class="cc-bubble">${html}</div>`;
+          wsMessages.appendChild(div);
+          scrollWs();
+          setTimeout(resolve, 100);
+        });
+      }
+
+      function addWsUser(text) {
+        const div = document.createElement('div');
+        div.className = 'cc-msg-user';
+        div.innerHTML = `<div class="cc-bubble">${text}</div>`;
+        wsMessages.appendChild(div);
+        scrollWs();
+      }
+
+      function showWsTyping() {
+        return new Promise(resolve => {
+          const div = document.createElement('div');
+          div.className = 'cc-typing';
+          div.id = 'wsTyping';
+          div.innerHTML = `<span class="cc-typing-dot"></span><span class="cc-typing-dot"></span><span class="cc-typing-dot"></span>`;
+          wsMessages.appendChild(div);
+          scrollWs();
+          setTimeout(resolve, 800);
+        });
+      }
+
+      function removeWsTyping() {
+        const el = document.getElementById('wsTyping');
+        if (el) el.remove();
+      }
+
+      function showWsChips(options) {
+        return new Promise(resolve => {
+          const container = document.createElement('div');
+          container.className = 'cc-quick-replies';
+          container.id = 'wsChips';
+          options.forEach(opt => {
+            const chip = document.createElement('button');
+            chip.className = 'cc-chip';
+            chip.textContent = opt.label;
+            chip.addEventListener('click', () => {
+              container.remove();
+              addWsUser(opt.label);
+              resolve(opt.value);
+            });
+            container.appendChild(chip);
+          });
+          wsMessages.appendChild(container);
+          scrollWs();
+        });
+      }
+
+      function waitWsInput() {
+        return new Promise(resolve => {
+          wsInput.focus();
+          window._wsInputHandler = resolve;
+        });
+      }
+
+      function handleWsInput(text) {
+        addWsUser(text);
+        wsInput.value = '';
+        wsSendBtn.disabled = true;
+        if (window._wsInputHandler) {
+          const handler = window._wsInputHandler;
+          window._wsInputHandler = null;
+          handler(text);
+        }
+      }
+
+      // Start the iterate flow with context
+      startIterateFlow(selectedText, selectedElement);
+
+      async function startIterateFlow(selectedText, selectedEl) {
+        // Figure out what section was selected
+        const isHook = selectedEl && selectedEl.id === 'doc-step-0';
+        const isStructure = selectedEl && selectedEl.id === 'doc-section-structure';
+        const isConcept = selectedEl && selectedEl.id === 'doc-section-concept';
+        const isReminders = selectedEl && selectedEl.id === 'doc-section-reminders';
+
+        // Shorten the selected text for display
+        const shortText = selectedText.length > 80 ? selectedText.substring(0, 80) + '...' : selectedText;
+
+        await delay(400);
+        await showWsTyping();
+        await addWsAgent(`I see you've selected this section. How would you like to improve it?`);
+
+        await delay(200);
+
+        // Offer contextual options based on what's selected
+        let chipOptions = [];
+        if (isHook) {
+          chipOptions = [
+            { label: "Rewrite the hook", value: 'hook' },
+            { label: "Make it more attention-grabbing", value: 'hook' },
+            { label: "Something else...", value: 'custom' },
+          ];
+        } else if (isConcept) {
+          chipOptions = [
+            { label: "Sharpen the concept", value: 'tone' },
+            { label: "Make it more unique", value: 'custom' },
+            { label: "Something else...", value: 'custom' },
+          ];
+        } else {
+          chipOptions = [
+            { label: "Rewrite this section", value: 'hook' },
+            { label: "Make it more conversational", value: 'tone' },
+            { label: "Add talking points", value: 'talking-points' },
+            { label: "Something else...", value: 'custom' },
+          ];
+        }
+
+        const choice = await showWsChips(chipOptions);
+
+        if (choice === 'hook') {
+          await handleHookRewrite();
+        } else if (choice === 'tone') {
+          await handleToneChange();
+        } else if (choice === 'talking-points') {
+          await handleTalkingPoints();
+        } else if (choice === 'structure') {
+          await handleStructureChange();
+        } else {
+          await showWsTyping();
+          await addWsAgent("Sure — what would you like to change?");
+          const customReq = await waitWsInput();
+          await showWsTyping();
+          await addWsAgent("On it! Let me update the script...");
+          await delay(1500);
+          highlightDocSection('doc-section-structure');
+          await addWsAgent("Done — I've updated the script based on your request. Take a look at the changes highlighted on the left. ✨");
+        }
+
+        // Continue iteration loop
+        await delay(500);
+        await showWsTyping();
+        await addWsAgent("Anything else you'd like to adjust?");
+
+        const more = await showWsChips([
+          { label: "Looks great — I'm happy with it!", value: 'done' },
+          { label: "One more thing...", value: 'more' },
+        ]);
+
+        if (more === 'more') {
+          await showWsTyping();
+          await addWsAgent("Go for it — what else?");
+          await waitWsInput();
+          await showWsTyping();
+          await addWsAgent("Updated! Take a look. 👀");
+          await delay(300);
+          highlightDocSection('doc-section-concept');
+          await delay(500);
+          await showWsTyping();
+          await addWsAgent("Your episode script is looking really solid. You're ready to hit record whenever you want! 🎙️");
+        } else {
+          await showWsTyping();
+          await addWsAgent("Amazing! Your script is locked and ready. When you're ready to record, I'll be right here to help with editing too. 🚀");
+        }
+      }
+
+      async function handleHookRewrite() {
+        await showWsTyping();
+        await addWsAgent("The hook is the most important 30 seconds. Let me give you 3 options:");
+        await delay(1000);
+
+        // Highlight the hook section in the doc
+        highlightDocSection('doc-step-0');
+
+        await addWsAgent(`
+          <div style="margin-top: 4px;">
+            <div style="background: #1d1d1d; border: 1px solid #2b2b2b; border-radius: 8px; padding: 12px; margin-bottom: 6px;">
+              <div style="font-weight: 600; font-size: 12px; color: #a78bfa; margin-bottom: 4px;">Option A — The bold question</div>
+              <div style="color: #ccc; font-size: 13px; line-height: 20px;">"What if everything you think you know about ${profile.topic} is wrong? That's what I believed until..."</div>
+            </div>
+            <div style="background: #1d1d1d; border: 1px solid #2b2b2b; border-radius: 8px; padding: 12px; margin-bottom: 6px;">
+              <div style="font-weight: 600; font-size: 12px; color: #a78bfa; margin-bottom: 4px;">Option B — The personal moment</div>
+              <div style="color: #ccc; font-size: 13px; line-height: 20px;">"Last week, something happened that completely changed how I think about ${profile.topic}. And I need to tell you about it."</div>
+            </div>
+            <div style="background: #1d1d1d; border: 1px solid #2b2b2b; border-radius: 8px; padding: 12px;">
+              <div style="font-weight: 600; font-size: 12px; color: #a78bfa; margin-bottom: 4px;">Option C — The surprising stat</div>
+              <div style="color: #ccc; font-size: 13px; line-height: 20px;">"90% of people get this wrong about ${profile.topic}. I know because I was one of them. Here's what changed."</div>
+            </div>
+          </div>
+        `);
+
+        await delay(300);
+        const hookChoice = await showWsChips([
+          { label: "Go with A", value: 'a' },
+          { label: "Go with B", value: 'b' },
+          { label: "Go with C", value: 'c' },
+        ]);
+
+        const hooks = {
+          a: `"What if everything you think you know about ${profile.topic} is wrong?"`,
+          b: `"Last week, something happened that completely changed how I think about ${profile.topic}."`,
+          c: `"90% of people get this wrong about ${profile.topic}. I was one of them."`,
+        };
+
+        await showWsTyping();
+        updateDocHook(hooks[hookChoice]);
+        await addWsAgent(`Updated! I've replaced the hook in your script with option ${hookChoice.toUpperCase()}. Check it out on the left — it's highlighted. ✨`);
+      }
+
+      async function handleToneChange() {
+        await showWsTyping();
+        await addWsAgent("Got it — let me rewrite the script to feel more like you're <strong>talking to a friend</strong> rather than presenting.");
+
+        await delay(1500);
+        highlightDocSection('doc-section-structure');
+
+        await addWsAgent("Done! I've adjusted the language throughout — shorter sentences, more contractions, and a warmer vibe. The structure is the same, just how you say it is different.");
+
+        await delay(200);
+        await showWsTyping();
+        await addWsAgent("Pro tip: when you're recording, imagine you're explaining this to one specific friend. That energy comes through in the audio.");
+      }
+
+      async function handleTalkingPoints() {
+        await showWsTyping();
+        await addWsAgent("Smart — talking points keep you on track without sounding scripted. Let me add bullet points under each section...");
+
+        await delay(1500);
+
+        // Add talking points to the doc
+        addTalkingPointsToDoc(profile);
+
+        await addWsAgent("Done! I've added <strong>3-4 talking points</strong> under each section of your script. They're meant as prompts, not things to read verbatim. ✨");
+
+        await delay(200);
+        await showWsTyping();
+        await addWsAgent("Scroll through the script on the left — you'll see them under each step.");
+      }
+
+      async function handleStructureChange() {
+        await showWsTyping();
+        await addWsAgent("What would you like to change about the structure?");
+
+        const structChoice = await showWsChips([
+          { label: "Make it shorter", value: 'shorter' },
+          { label: "Add more depth", value: 'deeper' },
+          { label: "Rearrange the sections", value: 'rearrange' },
+        ]);
+
+        await showWsTyping();
+
+        if (structChoice === 'shorter') {
+          await addWsAgent("Condensing it down — I'll merge some sections and cut the nice-to-haves. A tight 10-minute episode can be more powerful than a loose 20-minute one.");
+        } else if (structChoice === 'deeper') {
+          await addWsAgent("Adding depth — I'll expand the main idea section and add a deeper personal story element. This will bring it to about 25 minutes.");
+        } else {
+          await addWsAgent("Got it — what order would work better for you?");
+          await waitWsInput();
+          await showWsTyping();
+          await addWsAgent("Rearranged! That flow actually makes more sense for your audience.");
+        }
+
+        await delay(1000);
+        highlightDocSection('doc-section-structure');
+        await addWsAgent("Script updated — check the left panel. ✨");
+      }
+    }
+
+    // ── Doc manipulation helpers ─────────────────────────
+    function highlightDocSection(sectionId) {
+      const section = document.getElementById(sectionId);
+      if (section) {
+        section.classList.add('doc-highlight');
+        section.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setTimeout(() => section.classList.add('doc-highlight-fade'), 500);
+      }
+    }
+
+    function updateDocHook(newHookText) {
+      const hookStep = document.getElementById('doc-step-0');
+      if (hookStep) {
+        const detail = hookStep.querySelector('.doc-step-content p');
+        if (detail) {
+          hookStep.classList.add('doc-highlight');
+          detail.innerHTML = `Open with: ${newHookText}<br><span style="color: #666; font-size: 11px; margin-top: 4px; display: block;">Then transition into your intro — keep the energy from the hook going.</span>`;
+          detail.classList.add('doc-updated');
+          hookStep.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }
+    }
+
+    function addTalkingPointsToDoc(profile) {
+      const steps = document.querySelectorAll('.doc-step');
+      const talkingPoints = [
+        ['What surprised you most about this topic?', 'A quick teaser of what listeners will learn', 'Why now — what made this timely?'],
+        ['Your name, one sentence about you', `Why ${profile.topic} matters to you personally`, 'What listeners can expect from this show'],
+        [`The core insight: "${profile.angle}"`, 'A specific story or example that illustrates it', 'What most people get wrong about this', 'The moment that changed your perspective'],
+        [`One thing ${profile.audience} can do right now`, 'A resource or next step to mention', 'Frame it as "if you remember one thing from today..."'],
+        ['Recap the big idea in one sentence', 'Tease what\'s coming in episode 2', 'Ask listeners to subscribe and share'],
+      ];
+
+      steps.forEach((step, i) => {
+        if (talkingPoints[i]) {
+          const content = step.querySelector('.doc-step-content');
+          if (content) {
+            let pointsHtml = '<ul style="margin-top: 8px; padding-left: 16px;">';
+            talkingPoints[i].forEach(point => {
+              pointsHtml += `<li style="color: #a78bfa; font-size: 12px; line-height: 20px; margin-bottom: 2px;"><span style="color: #999;">${point}</span></li>`;
+            });
+            pointsHtml += '</ul>';
+            content.insertAdjacentHTML('beforeend', pointsHtml);
+            step.classList.add('doc-highlight');
+          }
+        }
+      });
+
+      // Scroll to the first step
+      if (steps[0]) steps[0].scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function delay(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+  </script>
+</body>
+</html>
